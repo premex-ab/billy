@@ -9,6 +9,7 @@ public final class se/warting/billy/flow/BillingProvider : se/warting/billy/flow
 	public static final field Companion Lse/warting/billy/flow/BillingProvider$Companion;
 	public fun <init> (Lcom/android/billingclient/api/BillingClient;Lse/warting/billy/flow/PurchaseLauncher;Lse/warting/billy/flow/PurchaseObserver;)V
 	public final fun buy (Lcom/android/billingclient/api/BillingFlowParams;)Lcom/android/billingclient/api/BillingResult;
+	public final fun buyWithUpdates (Lcom/android/billingclient/api/BillingFlowParams;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcom/android/billingclient/api/BillingResult;
 	public fun configureInAppProducts (Ljava/util/List;)V
 	public fun configureSubscriptionProducts (Ljava/util/List;)V
 	public fun connected (Z)V
@@ -117,5 +118,17 @@ public abstract interface class se/warting/billy/flow/PurchaseObserver {
 	public abstract fun getPurchases ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun getStatusFlow (Lse/warting/billy/flow/Product;)Lkotlinx/coroutines/flow/Flow;
 	public abstract fun refreshStatus ()V
+}
+
+public final class se/warting/billy/flow/PurchaseUpdate : java/lang/Enum {
+	public static final field CANCELED Lse/warting/billy/flow/PurchaseUpdate;
+	public static final field FAILED Lse/warting/billy/flow/PurchaseUpdate;
+	public static final field PENDING Lse/warting/billy/flow/PurchaseUpdate;
+	public static final field PURCHASED Lse/warting/billy/flow/PurchaseUpdate;
+	public static final field UNKNOWN Lse/warting/billy/flow/PurchaseUpdate;
+	public static final field UNOBSERVABLE Lse/warting/billy/flow/PurchaseUpdate;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lse/warting/billy/flow/PurchaseUpdate;
+	public static fun values ()[Lse/warting/billy/flow/PurchaseUpdate;
 }
 

@@ -3,6 +3,9 @@ package se.warting.billy.flow
 import android.app.Application
 import android.content.Context
 import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.annotation.MainThread
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
@@ -13,6 +16,7 @@ import se.warting.billy.flow.internal.AndroidActivityProvider
 import se.warting.billy.flow.internal.AndroidPurchaseLauncher
 import se.warting.billy.flow.internal.AndroidPurchasesObserver
 import se.warting.billy.flow.internal.AndroidPurchasesUpdatedListener
+import se.warting.billy.flow.internal.CheckoutUpdates
 
 /**
  * Used to hold the reference to check and observe application billing status.
@@ -27,7 +31,45 @@ public class BillingProvider constructor(
     public val observer: PurchaseObserver,
 ) : PurchaseObserver by observer {
 
+    private var updates: CheckoutUpdates? = null
+
+    /**
+     * Launch one product using the same product and obfuscated account as the supplied parameters.
+     * The main-thread observer receives only updates for an accepted launch, after this method
+     * returns. Keep observers independent of Activity lifetimes. Observation ends on a terminal
+     * result, another launch, process death or after ten minutes. Continue verifying via Play.
+     */
+    @MainThread
+    public fun buyWithUpdates(
+        billingFlowParams: BillingFlowParams,
+        productId: String,
+        obfuscatedAccountId: String,
+        onUpdate: (PurchaseUpdate) -> Unit,
+    ): BillingResult? {
+        val router = updates
+        if (router == null) {
+            val result = buy(billingFlowParams)
+            if (result?.responseCode == BillingClient.BillingResponseCode.OK) {
+                Handler(Looper.getMainLooper()).post { notifyObserver(onUpdate, PurchaseUpdate.UNOBSERVABLE) }
+            }
+            return result
+        }
+        val observer: (PurchaseUpdate) -> Unit = { notifyObserver(onUpdate, it) }
+        return router.launch(productId, obfuscatedAccountId, observer) {
+            purchaseLauncher.buy(billingFlowParams)
+        }
+    }
+
+    private fun notifyObserver(observer: (PurchaseUpdate) -> Unit, update: PurchaseUpdate) {
+        try {
+            observer(update)
+        } catch (_: RuntimeException) {
+            Log.w("Billy", "Checkout observer failed")
+        }
+    }
+
     public fun buy(billingFlowParams: BillingFlowParams): BillingResult? {
+        updates?.clear()
         return purchaseLauncher.buy(billingFlowParams)
     }
 
@@ -51,6 +93,7 @@ public class BillingProvider constructor(
 
     public companion object {
 
+        private const val OBSERVATION_MILLIS = 10 * 60 * 1000L
         private var _instance: BillingProvider? = null
 
         @JvmStatic
@@ -83,8 +126,13 @@ public class BillingProvider constructor(
                 .enableOneTimeProducts()
                 .build()
 
+            val handler = Handler(context.mainLooper)
+            val updates = CheckoutUpdates(
+                post = { handler.post(it) },
+                expireLater = { handler.postDelayed(it, OBSERVATION_MILLIS) },
+            )
             val billingClient = BillingClient.newBuilder(context)
-                .setListener(AndroidPurchasesUpdatedListener())
+                .setListener(AndroidPurchasesUpdatedListener(updates))
                 .enablePendingPurchases(pendingPurchasesParams)
                 .build()
 
@@ -119,7 +167,7 @@ public class BillingProvider constructor(
                 })
 
             _instance =
-                BillingProvider(billingClient, billingLauncher, purchaseObserver)
+                BillingProvider(billingClient, billingLauncher, purchaseObserver).also { it.updates = updates }
 
             return _instance!!
         }

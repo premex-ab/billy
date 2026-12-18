@@ -116,6 +116,30 @@ LazyColumn {
 For a full implementation
 see: [Full sample](app/src/main/java/se/warting/sampleapp/compose/ComposeBillingScreen.kt)
 
+### Observe a single checkout
+
+For a single-product flow, pass the same product and obfuscated account used in the Play parameters.
+Call this on the main thread. The return value describes the launch only.
+
+```kotlin
+val launch = BillingProvider.instance.buyWithUpdates(params, productId, accountId) { update ->
+    // Handle a PurchaseUpdate without receiving a Purchase, credentials or provider text.
+    showCheckoutStatus(update)
+}
+```
+
+Updates are posted to the main thread after an accepted launch. Billy keeps its existing acknowledgement
+behavior. Verify ownership independently, including after process death. Never grant access or record
+revenue from this observer. Avoid capturing an Activity or billing parameters in the callback.
+
+Play does not supply a launch ID. The first matching purchase must reference the product and obfuscated account and must not predate launch.
+While a payment is pending, only the same purchase can advance. The SDK keeps up to 32 fingerprints
+in process memory to reject replays. Neither fingerprints nor purchase tokens leave the listener via
+this API. Cancellations and failures without purchase data use the single open checkout. Unrelated
+updates and inventory queries do not complete it. Overlapping launches, ambiguous matches and an
+expired observation window (ten minutes) can yield `UNOBSERVABLE`. Process death drops the observer.
+A manually constructed provider without the built-in listener also reports `UNOBSERVABLE`.
+
 ## Test your apps products
 If you want to load your own products in the sample app you can do so by adding your apps package
 name to local.properties file like this:

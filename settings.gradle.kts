@@ -29,6 +29,6 @@ develocity{
 //        jcenter() // Warning: this repository is going to shut down soon
 //    }
 //}
-rootProject.name = "Billing flow"
+rootProject.name = "billy"
 include(":app")
 include(":flow")

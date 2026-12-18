@@ -1,5 +1,6 @@
 package se.warting.billy.flow.internal
 
+import android.util.Log
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.AcknowledgePurchaseResponseListener
 import com.android.billingclient.api.BillingClient
@@ -7,8 +8,9 @@ import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.Purchase
 import com.android.billingclient.api.PurchasesUpdatedListener
 import se.warting.billy.flow.BillingProvider
+import java.security.MessageDigest
 
-internal class AndroidPurchasesUpdatedListener : PurchasesUpdatedListener {
+internal class AndroidPurchasesUpdatedListener(private val updates: CheckoutUpdates) : PurchasesUpdatedListener {
 
     private val acknowledgePurchaseResponseListener = AcknowledgePurchaseResponseListener {
     }
@@ -35,11 +37,25 @@ internal class AndroidPurchasesUpdatedListener : PurchasesUpdatedListener {
                 acknowledgePurchase(purchase)
             }
         }
-//        else if (billingResult.responseCode == BillingClient.BillingResponseCode.USER_CANCELED) {
-//            // Handle an error caused by a user cancelling the purchase flow.
-//        }
-//        else {
-//            // Handle any other error codes.
-//        }
+        try {
+            updates.updated(billingResult.responseCode, purchases.orEmpty().map { it.observation() })
+        } catch (_: RuntimeException) {
+            // Diagnostics must not interrupt Play handling or disclose the provider payload.
+            updates.clear()
+            Log.w("Billy", "Checkout observation unavailable")
+        }
+    }
+
+    private fun Purchase.observation(): PlayUpdate {
+        val fingerprint = purchaseToken.takeIf { it.isNotBlank() }?.let {
+            MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).toList()
+        }.orEmpty()
+        return PlayUpdate(
+            products,
+            accountIdentifiers?.obfuscatedAccountId,
+            purchaseState,
+            purchaseTime,
+            fingerprint,
+        )
     }
 }
